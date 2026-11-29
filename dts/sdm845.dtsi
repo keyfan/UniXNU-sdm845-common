@@ -143,9 +143,11 @@
         power-domains = <&gpucc 0>, <&gpucc 1>;
         power-domain-names = "cx", "gx";
         iommus = <&adreno_smmu 5>;
-        // [PORT] upstream gmu_opp_table: 400 MHz at RPMH_REGULATOR_LEVEL_SVS
-        // and 200 MHz at RPMH_REGULATOR_LEVEL_MIN_SVS; the startup table in
+        // [PORT] upstream gmu_opp_table, kept here as real opp nodes: 400 MHz
+        // at RPMH_REGULATOR_LEVEL_SVS and 200 MHz at
+        // RPMH_REGULATOR_LEVEL_MIN_SVS; the startup table in
         // package/Sdm845Gmu.c carries the 200 MHz row and its vote.
+        operating-points-v2 = <&gmu_opp_table>;
     };
 
     // [LOCAL] kgsl_3d0 register window 0x05000000 + 0x40000 (probe stage 5);
@@ -160,8 +162,34 @@
         interrupts = <0x0 300 0x4>;
         iommus = <&adreno_smmu 0>;
         qcom,gmu = <&gmu>;
-        // [PORT] upstream gpu_opp_table: 710/675/596/520/414/342/257 MHz at
-        // RPMH levels TURBO_L1/TURBO/NOM_L1/NOM/SVS_L1/SVS/LOW_SVS; the
-        // startup table in package/Sdm845Gmu.c carries the same eight rows.
+        // [PORT] upstream gpu_opp_table, kept here as real opp nodes:
+        // 710/675/596/520/414/342/257 MHz at RPMH levels
+        // TURBO_L1/TURBO/NOM_L1/NOM/SVS_L1/SVS/LOW_SVS; the startup table in
+        // package/Sdm845Gmu.c carries the same rows plus the off row.
+        operating-points-v2 = <&gpu_opp_table>;
+    };
+
+    // [PORT] sdm845-v66.dtsi gpu_opp_table. opp-peak-kBps (the interconnect
+    // votes) stays out until this draft has interconnect nodes, and the
+    // RPMH_REGULATOR_LEVEL_* names are written as their raw values because
+    // the dt-bindings tree is not on this build's include path.
+    gpu_opp_table: opp-table-gpu {
+        compatible = "operating-points-v2";
+
+        opp-710000000 { opp-hz = /bits/ 64 <710000000>; opp-level = <0x1a0>; };
+        opp-675000000 { opp-hz = /bits/ 64 <675000000>; opp-level = <0x180>; };
+        opp-596000000 { opp-hz = /bits/ 64 <596000000>; opp-level = <0x140>; };
+        opp-520000000 { opp-hz = /bits/ 64 <520000000>; opp-level = <0x100>; };
+        opp-414000000 { opp-hz = /bits/ 64 <414000000>; opp-level = <0xc0>; };
+        opp-342000000 { opp-hz = /bits/ 64 <342000000>; opp-level = <0x80>; };
+        opp-257000000 { opp-hz = /bits/ 64 <257000000>; opp-level = <0x40>; };
+    };
+
+    // [PORT] sdm845-v66.dtsi gmu_opp_table: the GMU's own two rows.
+    gmu_opp_table: opp-table-gmu {
+        compatible = "operating-points-v2";
+
+        opp-400000000 { opp-hz = /bits/ 64 <400000000>; opp-level = <0x80>; };
+        opp-200000000 { opp-hz = /bits/ 64 <200000000>; opp-level = <0x30>; };
     };
 };
