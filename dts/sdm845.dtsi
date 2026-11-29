@@ -144,16 +144,19 @@
         // types differently, and this tree records the vendor's numbers
         // because that is what the silicon was measured with.
         qcom,tcs-config = <2 2 0 3 1 3 3 1>;
-        // [PORT] no interrupts yet, deliberately. The vendor overlay writes
+        // [PORT] the vendor overlay writes
         //     interrupts = <0x0 0x5 0x0>;
-        // for this mailbox, and 5 is an ADT SPI index, not a GIC interrupt ID:
-        // upstream spells the same line <GIC_SPI 5>, which compiles to 37 because
-        // GIC_SPI is 32. The rest of this tree writes indices too (the GMU's
-        // 304, the GPU's 300, mdss's 83), so the whole interrupt map is 32 below
-        // the IDs the binding wants; that sweep is its own change. Until then an
-        // interrupt here would encode a number this repository cannot yet agree
-        // with itself about -- and the transport in package/Sdm845Rsc.c polls
-        // IRQ_STATUS instead of taking the line, so nothing reads it today.
+        // and upstream spells the same line <GIC_SPI 5 IRQ_TYPE_LEVEL_HIGH>.
+        // Both mean index 5: arm-gic.h defines GIC_SPI as 0 (GIC_PPI as 1), and
+        // irq-gic.c's gic_irq_domain_translate() turns the third cell into a
+        // hardware line with `*hwirq = fwspec->param[1] + 32` for an SPI (+16
+        // for a PPI). So 5 is hwirq 37, not an id 32 short of something -- an
+        // earlier comment in this file claimed the whole map was 32 low, and
+        // that claim was wrong. The vendor's third cell is 0, which is
+        // IRQ_TYPE_NONE and draws a WARN() from the driver; this tree writes 4,
+        // level high. package/Sdm845Rsc.c polls IRQ_STATUS rather than taking
+        // the line, so the property is descriptive today.
+        interrupts = <0x0 5 0x4>;
 
         // [PORT] upstream sdm845.dtsi:5152-5157: the RPMh clock controller is a
         // child of the RSC and exports six clock IDs (qcom,rpmh.h, RPMH_CXO_CLK
