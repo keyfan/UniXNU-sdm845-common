@@ -7,7 +7,16 @@
 # seeded from the format-1 enchilada tree (drivers/ArmCpu, drivers/ArmDTPlatform,
 # the measured MMIO map) until UniXNU-sdm845-common is published.
 "source_repository" = "https://github.com/keyfan/UniXNU-enchilada-bringup"
-"source_revision" = "REQUIRED_SOC_REVISION"
+# The same placeholder feeds.toml uses for this module, so one substitution at
+# publish time replaces both: a token of its own here (this file once said
+# REQUIRED_SOC_REVISION) would have survived the substitution and left the SoC
+# layer pinned to nothing. scripts/check-manifests.py holds the two together.
+"source_revision" = "REQUIRED_SOC_COMMIT"
 
 ["components"]
+# Which catalog components this layer needs. Informational on purpose:
+# scripts/unixnu/profiles.py merges profile files with a plain overlay, so a
+# list in the board (which is merged last) replaces this one entirely -- the
+# board has to name the union, and scripts/check-manifests.py fails when it
+# drops one of these two.
 "include" = ["ArmCpu", "ArmDTPlatform"]
