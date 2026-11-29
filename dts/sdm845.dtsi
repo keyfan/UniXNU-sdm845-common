@@ -52,6 +52,18 @@
         interrupts = <1 13 4>, <1 14 4>, <1 11 4>, <1 10 4>;
     };
 
+    // [PORT] upstream sdm845.dtsi:73-79 names CXO the "xo_board" fixed clock at
+    // 38.4 MHz (SDM845's crystal is 38.4 MHz, not the 19.2 MHz of older SoCs).
+    // Everything clocked by the RPMh clock controller descends from it.
+    clocks {
+        xo_board: xo-board {
+            compatible = "fixed-clock";
+            #clock-cells = <0>;
+            clock-frequency = <38400000>;
+            clock-output-names = "xo_board";
+        };
+    };
+
     // [PORT] SDM845 TLMM: 0x03400000 + 0xc00000.
     tlmm: pinctrl@3400000 {
         compatible = "qcom,sdm845-tlmm";
@@ -63,9 +75,9 @@
     // [LOCAL] QUP v3 serial engine 12 in I2C mode, 0x0a90000 + 0x4000. The
     // live FDT (recovery kernel, entry 9 of the DTBO partition) describes it
     // as "qcom,i2c-geni" with two cells per child address and none per size.
-    // The board file hangs the touch controller off this bus; the clock and
-    // DMA phandles of the vendor tree are omitted because this draft has no
-    // rpmhcc/gpi nodes yet and the board bring-up never re-clocks the bus.
+    // The board file hangs the touch controller off this bus; the QUP clocks and
+    // the GPI DMA phandles of the vendor tree are still omitted, because the
+    // board bring-up never re-clocks the bus and this draft has no gpi node.
     i2c12: i2c@a90000 {
         compatible = "qcom,i2c-geni";
         reg = <0x0 0x0a90000 0x0 0x4000>;
@@ -80,6 +92,13 @@
         reg = <0x0 0x00100000 0x0 0x1f0000>;
         #clock-cells = <1>;
         #reset-cells = <1>;
+        // [PORT] upstream sdm845.dtsi:1197-1209 also declares bi_tcxo,
+        // bi_tcxo_ao, sleep_clk and the two PCIe pipe clocks, plus
+        // #power-domain-cells and power-domains = <&rpmhpd SDM845_CX>. The PCIe
+        // clocks have no node here, and rpmhpd is still missing (see
+        // MIGRATION.md), so neither is spelled; #power-domain-cells is, because
+        // the UFS GDSCs hang off this controller.
+        #power-domain-cells = <1>;
     };
 
     // [PORT] RPMh RSC. The format 1 payload command line carries
@@ -88,15 +107,26 @@
     rsc: rsc@179c0000 {
         compatible = "qcom,sdm845-rsc";
         reg = <0x0 0x179c0000 0x0 0x40000>;
+
+        // [PORT] upstream sdm845.dtsi:5152-5157: the RPMh clock controller is a
+        // child of the RSC and exports six clock IDs (qcom,rpmh.h, RPMH_CXO_CLK
+        // 0 first). GCC, GPUCC, DISPCC and the DSI PHY all take their reference
+        // from it.
+        rpmhcc: clock-controller {
+            compatible = "qcom,sdm845-rpmh-clk";
+            #clock-cells = <1>;
+            clock-names = "xo";
+            clocks = <&xo_board>;
+        };
     };
 
     // [LOCAL] parsed.txt: ufshc 0x1d84000 + 0x2500, ufsphy 0x1d87000 + 0xda8.
     // The interrupt and lane count come from the live FDT, which also names
     // nine clocks (core_clk, bus_aggr_clk, iface_clk, core_clk_unipro,
     // core_clk_ice, ref_clk, tx_lane0_sync_clk, rx_lane0_sync_clk,
-    // rx_lane1_sync_clk) and the GCC core reset; the phandles are omitted
-    // because this draft has no rpmhcc node and the board bring-up leaves the
-    // controller at the bootloader's rates.
+    // rx_lane1_sync_clk) and the GCC core reset. The cells below are upstream
+    // sdm845.dtsi:2598-2607's, in its order, with the FDT's names mapped onto
+    // them; the board bring-up leaves the controller at the bootloader's rates.
     ufshc: ufs@1d84000 {
         compatible = "qcom,ufshc";
         reg = <0x0 0x01d84000 0x0 0x2500>;
@@ -104,6 +134,14 @@
         lanes-per-direction = <2>;
         phys = <&ufsphy>;
         phy-names = "ufsphy";
+        #reset-cells = <1>;
+        resets = <&gcc 14>;
+        reset-names = "rst";
+        power-domains = <&gcc 3>;
+        clocks = <&gcc 130>, <&gcc 2>, <&gcc 129>, <&gcc 139>, <&rpmhcc 0>,
+                 <&gcc 138>, <&gcc 136>, <&gcc 137>, <&gcc 132>;
+        clock-names = "core_clk", "bus_aggr_clk", "iface_clk", "core_clk_unipro", "ref_clk",
+                      "tx_lane0_sync_clk", "rx_lane0_sync_clk", "rx_lane1_sync_clk", "ice_core_clk";
     };
 
     ufsphy: phy@1d87000 {
@@ -133,6 +171,13 @@
         interrupts = <0x0 229 0x4>, <0x0 231 0x4>,
                      <0x0 364 0x1>, <0x0 365 0x1>, <0x0 366 0x1>, <0x0 367 0x1>,
                      <0x0 368 0x1>, <0x0 369 0x1>, <0x0 370 0x1>, <0x0 371 0x1>;
+        // [PORT] upstream sdm845.dtsi:4856-4860: the GPU SMMU's bus and iface
+        // gates are GCC's MEMNOC GFX (33) and GPU CFG AHB (30) branches, and it
+        // lives in the GPU CX domain. package/Sdm845GmuSmmu.c programs the
+        // context bank; these cells name the gates it depends on.
+        clocks = <&gcc 33>, <&gcc 30>;
+        clock-names = "bus", "iface";
+        power-domains = <&gpucc 0>;
     };
 
     // [LOCAL] Display subsystem, read from the live FDT (/soc/qcom,mdss_mdp@ae00000,
@@ -145,9 +190,11 @@
     // Only the windows are described.  The vendor node also carries 150+
     // qcom,sde-* register offsets (mixer/ctl/dspp/intf/...); those belong to
     // the display driver's hardware catalog, not to a shared SoC layer that has
-    // no display driver yet.  The clocks are omitted like the GPU's: the live
-    // node names gcc_iface, gcc_bus, iface_clk, bus_clk, core_clk, vsync_clk
-    // through clock_dispcc and clock_gcc phandles that this draft cannot spell.
+    // no display driver yet.  The live node names gcc_iface, gcc_bus, iface_clk,
+    // bus_clk, core_clk and vsync_clk through clock_dispcc and clock_gcc
+    // phandles; upstream sdm845.dtsi splits the same hardware into mdss (iface,
+    // core) and the DPU child (gcc-bus, iface, bus, core, vsync), and this draft
+    // keeps one node, so it carries the DPU list.
     mdss: display-subsystem@ae00000 {
         compatible = "qcom,sde-kms";
         reg = <0x0 0x0ae00000 0x0 0x81d40>,
@@ -156,6 +203,12 @@
         reg-names = "mdp_phys", "vbif_phys", "regdma_phys";
         interrupts = <0x0 83 0x4>;
         iommus = <&apps_smmu 0x880 0x8>, <&apps_smmu 0xc80 0x8>;
+        // [PORT] upstream sdm845.dtsi:4489-4494 (the DPU node): the MDP's AXI
+        // gate is GCC's DISP AXI (20) and its other four are DISPCC's AHB (0),
+        // AXI (1), MDP (12) and VSYNC (23) branches.
+        clocks = <&gcc 20>, <&dispcc 0>, <&dispcc 1>, <&dispcc 12>, <&dispcc 23>;
+        clock-names = "gcc-bus", "iface", "bus", "core", "vsync";
+        power-domains = <&dispcc 0>;
         #address-cells = <1>;
         #size-cells = <0>;
         #power-domain-cells = <0>;
@@ -169,6 +222,13 @@
             interrupt-parent = <&mdss>;
             interrupts = <4 0>;
             cell-index = <0>;
+            // [PORT] upstream sdm845.dtsi:4634-4645: byte, byte_intf, pixel,
+            // core, iface and bus, all DISPCC branches. The board programs the
+            // byte and pixel rates itself (package/Sdm845DsiLink.c writes
+            // CMN_CLK_CFG0), which is why the pixel source is deliberately not
+            // registered with the clock framework.
+            clocks = <&dispcc 2>, <&dispcc 4>, <&dispcc 15>, <&dispcc 8>, <&dispcc 0>, <&dispcc 1>;
+            clock-names = "byte", "byte_intf", "pixel", "core", "iface", "bus";
 
             dsi0_phy: phy@ae94400 {
                 compatible = "qcom,dsi-phy-v3.0";
@@ -176,6 +236,13 @@
                 reg-names = "dsi_phy";
                 cell-index = <0>;
                 #phy-cells = <0>;
+                // [PORT] upstream sdm845.dtsi:4687-4692: the PHY is also a clock
+                // provider (cell 0 is the byte clock, cell 1 the pixel clock that
+                // DISPCC's pclk0 mux selects), fed by the DISPCC AHB branch and
+                // the RPMh CXO.
+                #clock-cells = <1>;
+                clocks = <&dispcc 0>, <&rpmhcc 0>;
+                clock-names = "iface", "ref";
             };
 
             dsi0_pll: pll@ae94a00 {
@@ -195,21 +262,33 @@
     dispcc: clock-controller@af00000 {
         compatible = "qcom,dispcc-sdm845-v2";
         reg = <0x0 0x0af00000 0x0 0x10000>;
+        // [PORT] upstream sdm845.dtsi:4909-4929 lists nine parents: the RPMh CXO,
+        // GCC's two DISP GPLL0 outputs, the two DSI0 PHY PLL outputs, the DSI1
+        // PHY pair and the DP PHY pair. DSI1 and DP have no nodes in this draft,
+        // so their four cells are omitted; the DSI0 pair is spelled because the
+        // board programs that PLL (package/Sdm845DsiLink.c) and the byte/pixel
+        // sources mux off it.
+        clocks = <&rpmhcc 0>, <&gcc 21>, <&gcc 22>, <&dsi0_phy 0>, <&dsi0_phy 1>;
+        clock-names = "bi_tcxo", "gcc_disp_gpll0_clk_src", "gcc_disp_gpll0_div_clk_src",
+                      "dsi0_phy_pll_out_byteclk", "dsi0_phy_pll_out_dsiclk";
         #clock-cells = <1>;
         #reset-cells = <1>;
+        #power-domain-cells = <1>;
     };
 
     // [LOCAL] GPUCC 0x05090000 + 0x9000 (probe stage 5 window).
     gpucc: clock-controller@5090000 {
         compatible = "qcom,sdm845-gpucc";
         reg = <0x0 0x05090000 0x0 0x9000>;
+        // [PORT] upstream sdm845.dtsi:3335-3347: three parents (the RPMh CXO and
+        // GCC's GPU GPLL0 / GPLL0_DIV outputs) and one cell each for clocks,
+        // resets and the two GDSCs (GPU_CX_GDSC 0, GPU_GX_GDSC 1). The board
+        // cold start votes the two GPLL0 gates itself (package/Sdm845Gcc.c), so
+        // these cells are the description, not the mechanism.
+        clocks = <&rpmhcc 0>, <&gcc 31>, <&gcc 32>;
+        clock-names = "bi_tcxo", "gcc_gpu_gpll0_clk_src", "gcc_gpu_gpll0_div_clk_src";
         #clock-cells = <1>;
         #reset-cells = <1>;
-        // [PORT] upstream: two power domains (GPU_CX_GDSC 0, GPU_GX_GDSC 1)
-        // and three clocks named bi_tcxo, gcc_gpu_gpll0_clk_src and
-        // gcc_gpu_gpll0_div_clk_src. The clock phandles are omitted until the
-        // dt-bindings IDs can be spelled out; the board cold start votes the
-        // two GPLL0 gates itself (package/Sdm845Gcc.c).
         #power-domain-cells = <1>;
     };
 
@@ -224,9 +303,13 @@
         // [PORT] upstream: HFI interrupt 304, GMU interrupt 305, both level.
         interrupts = <0x0 304 0x4>, <0x0 305 0x4>;
         interrupt-names = "hfi", "gmu";
-        // [PORT] upstream clocks are gmu, cxo, axi, memnoc; their phandles are
-        // omitted for the same reason as gpucc's, the board bring-up
-        // (package/Sdm845Gcc.c, package/Sdm845Gpucc.c) owns both halves.
+        // [PORT] upstream sdm845.dtsi:4875-4879: the GMU holds four clocks --
+        // the GMU's own branch (GPUCC 0), its CXO branch (GPUCC 1), the DDRSS
+        // GPU AXI gate (GCC 18) and the MEMNOC GFX gate (GCC 33). The board
+        // bring-up votes all four from package/Sdm845Gcc.c and raises the
+        // GPUCC GMU branch from package/Sdm845Gpucc.c.
+        clocks = <&gpucc 0>, <&gpucc 1>, <&gcc 18>, <&gcc 33>;
+        clock-names = "gmu", "cxo", "axi", "memnoc";
         power-domains = <&gpucc 0>, <&gpucc 1>;
         power-domain-names = "cx", "gx";
         iommus = <&adreno_smmu 5>;
