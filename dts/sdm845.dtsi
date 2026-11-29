@@ -187,6 +187,17 @@
         reg-names = "phy_mem";
         #phy-cells = <0>;
         lanes-per-direction = <2>;
+        // [PORT] upstream sdm845.dtsi:2613-2621 (ufs_phy): the QMP PHY takes
+        // two gates from GCC -- its memory reference (128) and the symbol-0
+        // aux clock (134) -- and its reset line hangs off the controller that
+        // owns it, which is why ufshc declares #reset-cells = <1>. Upstream
+        // also exports one clock cell from the PHY and names two PM8998 rails
+        // (vdda-phy 1.25 V, vdda-pll 0.88 V); nothing in this draft consumes
+        // either, so neither is spelled, and the PHY comes up through the
+        // controller's own reset.
+        clock-names = "ref", "ref_aux";
+        clocks = <&gcc 128>, <&gcc 134>;
+        resets = <&ufshc 0>;
     };
 
     // [PORT] Apps SMMU (MMU-500) and the GPU/Adreno SMMU (smmu-v2). The apps node
