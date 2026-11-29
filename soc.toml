@@ -1,0 +1,13 @@
+"schema_version" = 2
+
+["soc"]
+"name" = "sdm845"
+"description" = "Qualcomm SDM845 (Napali)"
+# [MIGRATE] No reviewed upstream SDM845 SoC repository exists yet. This draft is
+# seeded from the format-1 enchilada tree (drivers/ArmCpu, drivers/ArmDTPlatform,
+# the measured MMIO map) until UniXNU-sdm845-common is published.
+"source_repository" = "https://github.com/keyfan/UniXNU-enchilada-bringup"
+"source_revision" = "REQUIRED_SOC_REVISION"
+
+["components"]
+"include" = ["ArmCpu", "ArmDTPlatform"]
