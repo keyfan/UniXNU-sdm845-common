@@ -123,7 +123,37 @@
     // register this chip decodes.
     rsc: rsc@179e0000 {
         compatible = "qcom,sdm845-rsc";
-        reg = <0x0 0x179e0000 0x0 0x40000>;
+        // [PORT] the two windows the FDT gives, not one round number. reg[0] is
+        // the DRV-2 register block upstream names ("drv-2" in sdm845.dtsi:5131);
+        // reg[1] is the TCS block, which upstream reaches with
+        //     qcom,tcs-offset = <0xd00>;      (sdm845.dtsi:5140)
+        // because its own driver computes tcs_base = drv_base + tcs_offset
+        // (drivers/soc/qcom/rpmh-rsc.c, rpmh_probe_tcs_config). Writing the
+        // offset out as a second range makes the arithmetic visible in the
+        // tree, and the two agree to the byte: 0x179e0000 + 0xd00 = 0x179e0d00.
+        reg = <0x0 0x179e0000 0x0 0x100>,
+              <0x0 0x179e0d00 0x0 0x3000>;
+        qcom,tcs-offset = <0xd00>;
+        #mbox-cells = <1>;
+        qcom,drv-id = <2>;
+        // [PORT] the vendor writes this config numerically: <type count> pairs,
+        // four pairs (sdm845.dtsi upstream spells them <ACTIVE_TCS 2>,
+        // <SLEEP_TCS 3>, <WAKE_TCS 3>, <CONTROL_TCS 1>). Both readings put the
+        // active TCSes at ids 0 and 1, which is what package/Sdm845Rsc.c
+        // programs; the pair order differs because the two drivers number the
+        // types differently, and this tree records the vendor's numbers
+        // because that is what the silicon was measured with.
+        qcom,tcs-config = <2 2 0 3 1 3 3 1>;
+        // [PORT] no interrupts yet, deliberately. The vendor overlay writes
+        //     interrupts = <0x0 0x5 0x0>;
+        // for this mailbox, and 5 is an ADT SPI index, not a GIC interrupt ID:
+        // upstream spells the same line <GIC_SPI 5>, which compiles to 37 because
+        // GIC_SPI is 32. The rest of this tree writes indices too (the GMU's
+        // 304, the GPU's 300, mdss's 83), so the whole interrupt map is 32 below
+        // the IDs the binding wants; that sweep is its own change. Until then an
+        // interrupt here would encode a number this repository cannot yet agree
+        // with itself about -- and the transport in package/Sdm845Rsc.c polls
+        // IRQ_STATUS instead of taking the line, so nothing reads it today.
 
         // [PORT] upstream sdm845.dtsi:5152-5157: the RPMh clock controller is a
         // child of the RSC and exports six clock IDs (qcom,rpmh.h, RPMH_CXO_CLK
