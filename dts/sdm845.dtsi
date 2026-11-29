@@ -229,6 +229,15 @@
         resets = <&gcc 14>;
         reset-names = "rst";
         power-domains = <&gcc 3>;
+        // [PORT] upstream sdm845.dtsi:2587 gives the controller its own SMMU
+        // stream, `iommus = <&apps_smmu 0x100 0xf>`. This tree had every other
+        // SMMU consumer (mdss 0x880/0xc80, gmu 5, gpu 0) and not this one, so
+        // the UFS controller's DMA had no translation at all -- a UTRL/UTRD
+        // pair the AP writes would reach the device with a physical address,
+        // and the controller's own reads would be rejected the moment the SMMU
+        // was programmed for a different stream. 0x100 is the stream index and
+        // 0xf the mask, exactly as upstream spells it.
+        iommus = <&apps_smmu 0x100 0xf>;
         clocks = <&gcc 130>, <&gcc 2>, <&gcc 129>, <&gcc 139>, <&rpmhcc 0>,
                  <&gcc 138>, <&gcc 136>, <&gcc 137>, <&gcc 132>;
         clock-names = "core_clk", "bus_aggr_clk", "iface_clk", "core_clk_unipro", "ref_clk",
@@ -252,6 +261,28 @@
         clock-names = "ref", "ref_aux";
         clocks = <&gcc 128>, <&gcc 134>;
         resets = <&ufshc 0>;
+    };
+
+    // [PORT] The inline crypto engine. The live FDT's /soc/ufsice@1d90000 is
+    // `compatible = "qcom,ice"` with `reg = <0x1d90000 0x8000>`,
+    // `qcom,instance-type = "ufs"` and `vdd-hba-supply = <&ufs_phy_gdsc>`; the
+    // fourth window of the UFS block is the one upstream folds into the
+    // controller's own `reg` pair (`reg-names = "std", "ice"`), which is the
+    // same silicon described the other way round.
+    //
+    // The vendor gives it four clocks (ufs_core_clk, bus_clk, iface_clk,
+    // ice_core_clk) as <&gcc 138 136 137 140> -- but those are the *vendor's*
+    // GCC indices, not this binding's: the vendor numbers core_clk 177 where
+    // the binding calls GCC_UFS_PHY_AXI_CLK 130, and the same vendor file gives
+    // the controller 177/183/137/179/181 where upstream gives 130/2/129/139.
+    // Nothing here may copy a cell out of the vendor tree, so the four clocks
+    // are left unspelled until each name is translated by hand; upstream has no
+    // ICE node to copy from. The GDSC the vendor points `vdd-hba-supply` at is
+    // this tree's `power-domains = <&gcc 3>` (UFS_PHY_GDSC).
+    ufs_ice: ufsice@1d90000 {
+        compatible = "qcom,ice";
+        reg = <0x0 0x01d90000 0x0 0x8000>;
+        power-domains = <&gcc 3>;
     };
 
     // [PORT] Apps SMMU (MMU-500) and the GPU/Adreno SMMU (smmu-v2). The apps node
