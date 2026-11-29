@@ -339,6 +339,16 @@
         clock-names = "gmu", "cxo", "axi", "memnoc";
         power-domains = <&gpucc 0>, <&gpucc 1>;
         power-domain-names = "cx", "gx";
+        // [PORT] upstream sdm845.dtsi:4885: the GMU attaches to
+        // adreno_smmu stream 5.
+        // [LOCAL] Not every tree agrees on that number, so the other two
+        // candidates are written down: the vendor's own qcom,gpu-gmu node
+        // (phandle 0x9d) declares <&adreno_smmu 2>, <&adreno_smmu 1>, and
+        // SMR0 read 0x80000004 on this machine, so stream 4 was already in
+        // the first stream-match register before the board code ran. The
+        // board brings the GMU up on this cell
+        // (package/Sdm845GpuAttach.c defaults to it), and
+        // scripts/check-iommu-cells.py fails if the two drift apart.
         iommus = <&adreno_smmu 5>;
         // [PORT] upstream gmu_opp_table, kept here as real opp nodes: 400 MHz
         // at RPMH_REGULATOR_LEVEL_SVS and 200 MHz at
