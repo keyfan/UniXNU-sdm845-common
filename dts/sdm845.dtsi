@@ -304,12 +304,44 @@
         // AXI (1), MDP (12) and VSYNC (23) branches.
         clocks = <&gcc 20>, <&dispcc 0>, <&dispcc 1>, <&dispcc 12>, <&dispcc 23>;
         clock-names = "gcc-bus", "iface", "bus", "core", "vsync";
-        power-domains = <&dispcc 0>;
+        // [PORT] upstream splits this silicon in two nodes: the `mdss` wrapper
+        // sits in DISPCC's MDSS GDSC (sdm845.dtsi:4408) and the `display-
+        // controller` (MDP) inside it sits in the RPMh CX corner
+        // (sdm845.dtsi:4505). This draft keeps one node, so both cells are
+        // spelled: the GDSC first, then CX. Until this round only the GDSC was
+        // named, which would have let the MDP run with no CX vote behind it.
+        power-domains = <&dispcc 0>, <&rpmhpd 3>;
+        operating-points-v2 = <&mdp_opp_table>;
         #address-cells = <1>;
         #size-cells = <0>;
         #power-domain-cells = <0>;
         interrupt-controller;
         #interrupt-cells = <1>;
+
+        // [PORT] upstream sdm845.dtsi:4520-4540 (the MDP's opp table) and
+        // :4674-4700 (the DSI controllers' one). The rate is the clock the
+        // display driver picks; the corner is the RPMh CX vote that comes with
+        // it, named by the same `required-opps` labels the rpmhpd table above
+        // defines. Only four MDP points and five DSI points exist upstream, and
+        // the DSI table has no svs_l2/nom_l1 corners.
+        mdp_opp_table: opp-table-mdp {
+            compatible = "operating-points-v2";
+
+            opp-19200000 { opp-hz = /bits/ 64 <19200000>; required-opps = <&rpmhpd_opp_min_svs>; };
+            opp-171428571 { opp-hz = /bits/ 64 <171428571>; required-opps = <&rpmhpd_opp_low_svs>; };
+            opp-344000000 { opp-hz = /bits/ 64 <344000000>; required-opps = <&rpmhpd_opp_svs_l1>; };
+            opp-430000000 { opp-hz = /bits/ 64 <430000000>; required-opps = <&rpmhpd_opp_nom>; };
+        };
+
+        dsi_opp_table: opp-table-dsi {
+            compatible = "operating-points-v2";
+
+            opp-19200000 { opp-hz = /bits/ 64 <19200000>; required-opps = <&rpmhpd_opp_min_svs>; };
+            opp-180000000 { opp-hz = /bits/ 64 <180000000>; required-opps = <&rpmhpd_opp_low_svs>; };
+            opp-275000000 { opp-hz = /bits/ 64 <275000000>; required-opps = <&rpmhpd_opp_svs>; };
+            opp-328580000 { opp-hz = /bits/ 64 <328580000>; required-opps = <&rpmhpd_opp_svs_l1>; };
+            opp-358000000 { opp-hz = /bits/ 64 <358000000>; required-opps = <&rpmhpd_opp_nom>; };
+        };
 
         dsi0: dsi@ae94000 {
             compatible = "qcom,dsi-ctrl-hw-v2.2";
@@ -330,6 +362,17 @@
             // registered with the clock framework.
             clocks = <&dispcc 2>, <&dispcc 4>, <&dispcc 15>, <&dispcc 8>, <&dispcc 0>, <&dispcc 1>;
             clock-names = "byte", "byte_intf", "pixel", "core", "iface", "bus";
+
+            // [PORT] upstream sdm845.dtsi:4646-4660: the controller is in the
+            // RPMh CX corner, carries the same five operating points as the MDP
+            // table above (and its own label), and links the PHY that generates
+            // byte/pec clocks. Upstream also sets assigned-clocks/parents for
+            // the byte and pixel sources here; those are deliberately absent:
+            // package/Sdm845DsiLink.c programs PLL0 and the CNM mux itself, so
+            // a second owner of the same mux would fight it.
+            operating-points-v2 = <&dsi_opp_table>;
+            power-domains = <&rpmhpd 3>;
+            phys = <&dsi0_phy>;
 
             dsi0_phy: phy@ae94400 {
                 compatible = "qcom,dsi-phy-v3.0";
