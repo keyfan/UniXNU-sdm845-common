@@ -102,6 +102,14 @@
         compatible = "qcom,sdm845-smmu-v2", "qcom,adreno-smmu", "qcom,smmu-v2";
         reg = <0x0 0x05040000 0x0 0x10000>;
         #iommu-cells = <1>;
+        // [PORT] upstream sdm845.dtsi: two global interrupts, then the eight
+        // context-bank interrupts; the raw cells below are GIC_SPI (0),
+        // IRQ_TYPE_LEVEL_HIGH (4) and IRQ_TYPE_EDGE_RISING (1) because this
+        // draft cannot include dt-bindings.
+        #global-interrupts = <2>;
+        interrupts = <0x0 229 0x4>, <0x0 231 0x4>,
+                     <0x0 364 0x1>, <0x0 365 0x1>, <0x0 366 0x1>, <0x0 367 0x1>,
+                     <0x0 368 0x1>, <0x0 369 0x1>, <0x0 370 0x1>, <0x0 371 0x1>;
     };
 
     // [LOCAL] GPUCC 0x05090000 + 0x9000 (probe stage 5 window).
@@ -110,6 +118,12 @@
         reg = <0x0 0x05090000 0x0 0x9000>;
         #clock-cells = <1>;
         #reset-cells = <1>;
+        // [PORT] upstream: two power domains (GPU_CX_GDSC 0, GPU_GX_GDSC 1)
+        // and three clocks named bi_tcxo, gcc_gpu_gpll0_clk_src and
+        // gcc_gpu_gpll0_div_clk_src. The clock phandles are omitted until the
+        // dt-bindings IDs can be spelled out; the board cold start votes the
+        // two GPLL0 gates itself (package/Sdm845Gcc.c).
+        #power-domain-cells = <1>;
     };
 
     // [LOCAL] GMU window 0x0506a000 + 0x30000 (RSCC sits at +0x23000);
@@ -120,17 +134,34 @@
               <0x0 0x0b280000 0x0 0x10000>,
               <0x0 0x0b480000 0x0 0x10000>;
         reg-names = "gmu", "gmu_pdc", "gmu_pdc_seq";
+        // [PORT] upstream: HFI interrupt 304, GMU interrupt 305, both level.
+        interrupts = <0x0 304 0x4>, <0x0 305 0x4>;
+        interrupt-names = "hfi", "gmu";
+        // [PORT] upstream clocks are gmu, cxo, axi, memnoc; their phandles are
+        // omitted for the same reason as gpucc's, the board bring-up
+        // (package/Sdm845Gcc.c, package/Sdm845Gpucc.c) owns both halves.
         power-domains = <&gpucc 0>, <&gpucc 1>;
+        power-domain-names = "cx", "gx";
         iommus = <&adreno_smmu 5>;
+        // [PORT] upstream gmu_opp_table: 400 MHz at RPMH_REGULATOR_LEVEL_SVS
+        // and 200 MHz at RPMH_REGULATOR_LEVEL_MIN_SVS; the startup table in
+        // package/Sdm845Gmu.c carries the 200 MHz row and its vote.
     };
 
     // [LOCAL] kgsl_3d0 register window 0x05000000 + 0x40000 (probe stage 5);
     // the A6xx GMU is a child of the GPU node in the upstream binding.
     gpu: gpu@5000000 {
         compatible = "qcom,adreno-630.2", "qcom,adreno";
-        reg = <0x0 0x05000000 0x0 0x40000>;
-        reg-names = "kgsl_3d0_reg_memory";
+        reg = <0x0 0x05000000 0x0 0x40000>,
+              <0x0 0x0509e000 0x0 0x10>;
+        reg-names = "kgsl_3d0_reg_memory", "cx_mem";
+        // [PORT] upstream comment: the GPU clocks and power are controlled
+        // entirely by the GMU, so this node declares no clocks at all.
+        interrupts = <0x0 300 0x4>;
         iommus = <&adreno_smmu 0>;
         qcom,gmu = <&gmu>;
+        // [PORT] upstream gpu_opp_table: 710/675/596/520/414/342/257 MHz at
+        // RPMH levels TURBO_L1/TURBO/NOM_L1/NOM/SVS_L1/SVS/LOW_SVS; the
+        // startup table in package/Sdm845Gmu.c carries the same eight rows.
     };
 };
