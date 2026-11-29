@@ -65,11 +65,20 @@
     };
 
     // [PORT] SDM845 TLMM: 0x03400000 + 0xc00000.
+    // The touch controller's interrupt is wired to a GPIO of this bank rather
+    // than to a GIC SPI (the board's `touchscreen@20` says
+    // interrupt-parent = <&tlmm>, interrupts = <125 0x2008>), so the bank is an
+    // interrupt controller as well as a GPIO controller: the vendor FDT's
+    // /soc/pinctrl@03400000 declares `interrupt-controller` and
+    // `#interrupt-cells = <2>` (gpio, flags), which is what this node was
+    // missing.
     tlmm: pinctrl@3400000 {
         compatible = "qcom,sdm845-tlmm";
         reg = <0x0 0x03400000 0x0 0x00c00000>;
         gpio-controller;
         #gpio-cells = <2>;
+        interrupt-controller;
+        #interrupt-cells = <2>;
     };
 
     // [LOCAL] QUP v3 serial engine 12 in I2C mode, 0x0a90000 + 0x4000. The
@@ -295,7 +304,12 @@
             reg = <0x0ae94000 0x400>, <0x0af03000 0x5004>;
             reg-names = "dsi_ctrl", "disp_cc_base";
             interrupt-parent = <&mdss>;
-            interrupts = <4 0>;
+            // [PORT] upstream sdm845.dtsi:4631-4632: the DSI controller reports
+            // through the display subsystem, so its specifier is ONE cell
+            // (mdss declares #interrupt-cells = <1>). The vendor overlay writes
+            // <0x4 0x0> against its own one-cell mdss_mdp; that trailing 0 is
+            // read as a second interrupt and points at nothing.
+            interrupts = <4>;
             cell-index = <0>;
             // [PORT] upstream sdm845.dtsi:4634-4645: byte, byte_intf, pixel,
             // core, iface and bus, all DISPCC branches. The board programs the
