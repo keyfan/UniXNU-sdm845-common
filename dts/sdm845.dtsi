@@ -92,13 +92,15 @@
         reg = <0x0 0x00100000 0x0 0x1f0000>;
         #clock-cells = <1>;
         #reset-cells = <1>;
-        // [PORT] upstream sdm845.dtsi:1197-1209 also declares bi_tcxo,
-        // bi_tcxo_ao, sleep_clk and the two PCIe pipe clocks, plus
-        // #power-domain-cells and power-domains = <&rpmhpd SDM845_CX>. The PCIe
-        // clocks have no node here, and rpmhpd is still missing (see
-        // MIGRATION.md), so neither is spelled; #power-domain-cells is, because
-        // the UFS GDSCs hang off this controller.
+        // [PORT] upstream sdm845.dtsi:1197-1211 also declares bi_tcxo,
+        // bi_tcxo_ao, sleep_clk and the two PCIe pipe clocks. The PCIe clocks
+        // have no node here, so they are not spelled. #power-domain-cells is,
+        // because the UFS GDSCs hang off this controller, and so is the CX
+        // consumer cell below, which is upstream's :1210 with the binding's
+        // SDM845_CX (3) written out because this draft has no dt-bindings on
+        // its include path.
         #power-domain-cells = <1>;
+        power-domains = <&rpmhpd 3>;
     };
 
     // [PORT] RPMh RSC. The format 1 payload command line carries
@@ -117,6 +119,41 @@
             #clock-cells = <1>;
             clock-names = "xo";
             clocks = <&xo_board>;
+        };
+
+        // [PORT] upstream sdm845.dtsi:5159-5207: the RPMh power-domain provider
+        // is the next child of the RSC. It exports nine domains on this SoC
+        // (qcom-rpmpd.h: EBI 0, MX 1, MX_AO 2, CX 3, CX_AO 4, LMX 5, LCX 6,
+        // GFX 7, MSS 8) as one cell each, and hangs a ten-corner table off
+        // itself so a consumer can ask for a regulator corner through
+        // required-opps. GCC is the one consumer described in this draft (see
+        // its power-domains cell); the PCIe, USB3 and UFS nodes upstream that
+        // also take <&rpmhpd ...> have no driver here, so their cells are not
+        // spelled.
+        rpmhpd: power-controller {
+            compatible = "qcom,sdm845-rpmhpd";
+            #power-domain-cells = <1>;
+            operating-points-v2 = <&rpmhpd_opp_table>;
+
+            // [PORT] the corners are RPMH_REGULATOR_LEVEL_* from
+            // dt-bindings/power/qcom-rpmpd.h, written as the numbers the
+            // binding gives them (16/48/64/128/192/256/320/336/384/416). The
+            // labels are upstream's and stay, because a required-opps cell
+            // names the corner by label, not by value.
+            rpmhpd_opp_table: opp-table {
+                compatible = "operating-points-v2";
+
+                rpmhpd_opp_ret: opp1 { opp-level = <16>; };
+                rpmhpd_opp_min_svs: opp2 { opp-level = <48>; };
+                rpmhpd_opp_low_svs: opp3 { opp-level = <64>; };
+                rpmhpd_opp_svs: opp4 { opp-level = <128>; };
+                rpmhpd_opp_svs_l1: opp5 { opp-level = <192>; };
+                rpmhpd_opp_nom: opp6 { opp-level = <256>; };
+                rpmhpd_opp_nom_l1: opp7 { opp-level = <320>; };
+                rpmhpd_opp_nom_l2: opp8 { opp-level = <336>; };
+                rpmhpd_opp_turbo: opp9 { opp-level = <384>; };
+                rpmhpd_opp_turbo_l1: opp10 { opp-level = <416>; };
+            };
         };
     };
 
