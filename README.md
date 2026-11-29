@@ -1,9 +1,11 @@
 # UniXNU SDM845 support (draft)
 
 Shared Qualcomm SDM845 support for UniXNU: CPU topology, GIC, timer, TLMM,
-UFS host/PHY, apps SMMU, the GPUCC power domains, the Adreno SMMU and the
-GPU/GMU nodes (windows, interrupts, power and IOMMU references, plus the
-upstream GPU/GMU OPP tables with raw RPMh levels).
+UFS host/PHY (interrupt, lane count and PHY binding from the live FDT), the
+QUP v3 SE12 I2C bus that the board's touch controller sits on, apps SMMU, the
+GPUCC power domains, the Adreno SMMU and the GPU/GMU nodes (windows,
+interrupts, power and IOMMU references, plus the upstream GPU/GMU OPP tables
+with raw RPMh levels).
 
 `dts/sdm845.dtsi` cannot `#include` `dt-bindings`: the build's `dtc` include
 path has no bindings tree, so symbolic clock, regulator and GDSC IDs stay

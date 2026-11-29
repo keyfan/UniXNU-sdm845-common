@@ -60,6 +60,19 @@
         #gpio-cells = <2>;
     };
 
+    // [LOCAL] QUP v3 serial engine 12 in I2C mode, 0x0a90000 + 0x4000. The
+    // live FDT (recovery kernel, entry 9 of the DTBO partition) describes it
+    // as "qcom,i2c-geni" with two cells per child address and none per size.
+    // The board file hangs the touch controller off this bus; the clock and
+    // DMA phandles of the vendor tree are omitted because this draft has no
+    // rpmhcc/gpi nodes yet and the board bring-up never re-clocks the bus.
+    i2c12: i2c@a90000 {
+        compatible = "qcom,i2c-geni";
+        reg = <0x0 0x0a90000 0x0 0x4000>;
+        #address-cells = <1>;
+        #size-cells = <0>;
+    };
+
     // [PORT] SDM845 GCC block; the GPU-side branches (0x71004/0x7100c/0x71018)
     // and the DDRSS GPU AXI gate (0x44038) live inside this window.
     gcc: clock-controller@100000 {
@@ -78,9 +91,17 @@
     };
 
     // [LOCAL] parsed.txt: ufshc 0x1d84000 + 0x2500, ufsphy 0x1d87000 + 0xda8.
+    // The interrupt and lane count come from the live FDT, which also names
+    // nine clocks (core_clk, bus_aggr_clk, iface_clk, core_clk_unipro,
+    // core_clk_ice, ref_clk, tx_lane0_sync_clk, rx_lane0_sync_clk,
+    // rx_lane1_sync_clk) and the GCC core reset; the phandles are omitted
+    // because this draft has no rpmhcc node and the board bring-up leaves the
+    // controller at the bootloader's rates.
     ufshc: ufs@1d84000 {
         compatible = "qcom,ufshc";
         reg = <0x0 0x01d84000 0x0 0x2500>;
+        interrupts = <0x0 109 0x4>;
+        lanes-per-direction = <2>;
         phys = <&ufsphy>;
         phy-names = "ufsphy";
     };
@@ -88,7 +109,9 @@
     ufsphy: phy@1d87000 {
         compatible = "qcom,ufs-phy-qmp-v3";
         reg = <0x0 0x01d87000 0x0 0x0da8>;
+        reg-names = "phy_mem";
         #phy-cells = <0>;
+        lanes-per-direction = <2>;
     };
 
     // [PORT] Apps SMMU (v500) and the GPU/Adreno SMMU (smmu-v2).
