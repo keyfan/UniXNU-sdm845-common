@@ -112,12 +112,18 @@
         power-domains = <&rpmhpd 3>;
     };
 
-    // [PORT] RPMh RSC. The format 1 payload command line carries
-    // rpmhrsc=0x179e0000, rpmhtcs=0x179e0d00; the block base below is the
-    // upstream SDM845 address and must be reconciled on hardware.
-    rsc: rsc@179c0000 {
+    // [PORT] RPMh RSC at 0x179e0000. This is the board's address, not
+    // upstream's: the live FDT (recovery kernel, dtbo entry 9) describes
+    // /soc/mailbox@179e0000 as
+    //     reg = <0x0 0x179e0000 0x0 0x100>, <0x0 0x179e0d00 0x0 0x3000>
+    // -- a 0x100-byte mailbox window plus a 0x3000-byte TCS block at +0xd00,
+    // which is exactly the format 1 payload's rpmhrsc=0x179e0000,
+    // rpmhtcs=0x179e0d00. Upstream sdm845.dtsi places its apps_rsc at
+    // 0x179c0000, 0x20000 lower; a vote sent to that window would land in no
+    // register this chip decodes.
+    rsc: rsc@179e0000 {
         compatible = "qcom,sdm845-rsc";
-        reg = <0x0 0x179c0000 0x0 0x40000>;
+        reg = <0x0 0x179e0000 0x0 0x40000>;
 
         // [PORT] upstream sdm845.dtsi:5152-5157: the RPMh clock controller is a
         // child of the RSC and exports six clock IDs (qcom,rpmh.h, RPMH_CXO_CLK
