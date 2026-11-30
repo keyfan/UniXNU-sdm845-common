@@ -3,15 +3,13 @@
 ["soc"]
 "name" = "sdm845"
 "description" = "Qualcomm SDM845 (Napali)"
-# [MIGRATE] No reviewed upstream SDM845 SoC repository exists yet. This draft is
-# seeded from the format-1 enchilada tree (drivers/ArmCpu, drivers/ArmDTPlatform,
-# the measured MMIO map) until UniXNU-sdm845-common is published.
-"source_repository" = "https://github.com/keyfan/UniXNU-enchilada-bringup"
-# The same placeholder feeds.toml uses for this module, so one substitution at
-# publish time replaces both: a token of its own here (this file once said
-# REQUIRED_SOC_REVISION) would have survived the substitution and left the SoC
-# layer pinned to nothing. scripts/check-manifests.py holds the two together.
-"source_revision" = "REQUIRED_SOC_COMMIT"
+"source_repository" = "https://github.com/keyfan/UniXNU-sdm845-common"
+# No revision here, deliberately. A tree cannot name the commit that contains
+# it: the file would have to be committed twice, and the second commit would
+# change the hash it claims. The device's feeds.toml is the only pin, and it is
+# the value unixnu fetch resolves; scripts/check-manifests.py refuses a
+# source_revision that reappears in this file, and checks that this URL is the
+# repository feeds.toml names.
 
 ["components"]
 # Which catalog components this layer needs. Informational on purpose:
