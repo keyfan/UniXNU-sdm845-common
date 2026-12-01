@@ -20,6 +20,13 @@
         #address-cells = <1>;
         #size-cells = <0>;
 
+        // [LOCAL] The armv8 architected timer runs at 19.2 MHz on this SoC:
+        // the live FDT's /soc/timer declares clock-frequency = 0x124f800, and
+        // the ADT generator copies this property into every cpuN node XNU
+        // reads its timebase from.  It is not in the vendor FDT's /cpus at all
+        // -- Linux reads the timer node, XNU reads the CPU node.
+        timebase-frequency = <19200000>;
+
         // [LOCAL] enchilada-facts/parsed.txt: eight MPIDR values 0x0..0x700.
         cpu@0 { device_type = "cpu"; compatible = "arm,armv8"; reg = <0x0>; enable-method = "psci"; };
         cpu@1 { device_type = "cpu"; compatible = "arm,armv8"; reg = <0x100>; enable-method = "psci"; };
